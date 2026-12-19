@@ -107,6 +107,10 @@ canvas { display: block; }
 .swatch { width: 14px; height: 14px; border-radius: 3px; }
 .legend-count { color: var(--text-secondary); }
 
+.disclaimer-card { margin-top: 20px; }
+.disclaimer-card strong { display: block; font-size: 0.9rem; margin-bottom: 6px; }
+.disclaimer-card p { margin: 0; font-size: 0.8rem; line-height: 1.7; color: var(--text-secondary); }
+
 @media (max-width: 640px) {
     .search-card { padding: 16px 18px; }
     .result-card { padding: 16px 14px; }
@@ -195,11 +199,16 @@ canvas { display: block; }
         <div class="legend" id="legend"></div>
     </div>
 
+    <div class="result-card disclaimer-card">
+        <strong>免责声明</strong>
+        <p>本页车次数据整理自 12306 公开信息（部分日期的数据由公开的列车新增 / 停运记录重建），仅供参考，不构成任何出行依据；列车实际开行情况请以铁路 12306 官方为准。本页面为非官方工具，与铁路部门无关联；数据可能有缺失或错误，使用前请自行核实。</p>
+    </div>
+
 </div>
 </div>
 
 <footer class="footer">
-    <div class="footer-copy">&copy; 2026 青翔未阔工作室</div>
+    <div class="footer-copy">2026 青翔未阔工作室</div>
 </footer>
 
 <div id="tip"></div>
