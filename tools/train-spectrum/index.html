@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>列车车次号占用频谱图 - 青翔未阔工作室</title>
+<meta name="description" content="按字母展示列车车次号占用情况的频谱图，可按时间查看各字母车次号的占用情况。">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/webp" href="/favicon.webp">
+<link rel="stylesheet" href="/style.css">
+<style>
+/* ============================================================
+   本页专属样式（reset / 变量 / 导航栏 / 页脚 / 主题切换等公共样式见 /style.css）
+   ============================================================ */
+.page-header h1 {
+    font-size: clamp(1.4rem, 3vw, 1.8rem);
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.status-bar {
+    display: flex; gap: 18px; flex-wrap: wrap;
+    font-size: 0.82rem; color: var(--text-secondary);
+    margin-bottom: 18px;
+}
+.status-bar span { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+
+.search-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 20px 24px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 24px;
+}
+.controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ctrl-label {
+    font-size: 0.88rem; color: var(--text-secondary);
+    display: flex; align-items: center; gap: 8px;
+}
+.ctrl-label select {
+    background: var(--surface); color: var(--text-primary);
+    border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+    padding: 7px 12px; font-size: 0.88rem; font-family: inherit;
+    outline: none; transition: border-color var(--transition), box-shadow var(--transition);
+    cursor: pointer;
+}
+.ctrl-label select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-subtle); }
+.ctrl-label select:disabled { opacity: 0.6; cursor: not-allowed; }
+.controls .btn { margin-left: auto; }
+
+.btn {
+    padding: 10px 24px; border: none; border-radius: 40px;
+    font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all var(--transition);
+    display: inline-flex; align-items: center; gap: 8px; font-family: inherit;
+}
+.btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: #fff; }
+.btn-primary:hover { background: linear-gradient(135deg, var(--primary-hover), #0f766e); transform: translateY(-1px); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+#errorBox {
+    background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+    padding: 14px 18px; border-radius: var(--radius-sm);
+    margin-bottom: 16px; font-size: 0.88rem; display: none;
+}
+:root[data-theme="dark"] #errorBox {
+    background: rgba(239,68,68,0.12);
+    border-color: rgba(239,68,68,0.35);
+    color: #fca5a5;
+}
+
+.result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 20px 24px;
+    box-shadow: var(--shadow-sm);
+}
+
+#canvasWrap {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+#canvasWrap::-webkit-scrollbar { display: none; }
+@media (max-width: 640px) {
+    #canvasWrap { overflow-x: auto; }
+}
+canvas { display: block; }
+
+#tip {
+    position: fixed; pointer-events: none;
+    background: var(--surface); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 6px 10px; font-size: 0.8rem;
+    display: none; z-index: 10;
+    white-space: nowrap; line-height: 1.5;
+    box-shadow: var(--shadow-md);
+}
+
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 0.82rem; }
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.swatch { width: 14px; height: 14px; border-radius: 3px; }
+.legend-count { color: var(--text-secondary); }
+
+@media (max-width: 640px) {
+    .search-card { padding: 16px 18px; }
+    .result-card { padding: 16px 14px; }
+    .controls .btn { margin-left: 0; }
+}
+</style>
+
+<script>
+/* 主题切换 */
+(function () {
+    var KEY = 'theme';
+    var root = document.documentElement;
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    function system() { return mq.matches ? 'dark' : 'light'; }
+    function stored() { try { var v = localStorage.getItem(KEY); return (v === 'dark' || v === 'light') ? v : null; } catch (e) { return null; } }
+    function apply(t) { root.setAttribute('data-theme', t); }
+    function current() { return stored() || system(); }
+    apply(current());
+    function toggle() { var next = current() === 'dark' ? 'light' : 'dark'; apply(next); try { localStorage.setItem(KEY, next); } catch (e) {} }
+    function bind() {
+        var btn = document.getElementById('themeToggle');
+        if (btn) btn.addEventListener('click', toggle);
+        if (mq.addEventListener) mq.addEventListener('change', function (e) { if (!stored()) apply(e.matches ? 'dark' : 'light'); });
+        else if (mq.addListener) mq.addListener(function (e) { if (!stored()) apply(e.matches ? 'dark' : 'light'); });
+        window.addEventListener('storage', function (e) { if (e.key === KEY) apply(current()); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+})();
+</script>
+</head>
+<body>
+
+<header class="navbar" id="navbar">
+    <div class="navbar-inner">
+        <a href="/" class="navbar-brand">
+            <img class="brand-logo" src="/favicon.webp" alt="青翔未阔工作室"
+                 onerror="this.style.display='none'">
+            <span class="brand-text"><b>青翔未阔工作室</b></span>
+        </a>
+        <div style="display:flex;align-items:center;gap:10px;">
+            <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换主题" title="切换主题">
+                <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+            <a href="/" class="back-link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+                返回首页
+            </a>
+        </div>
+    </div>
+</header>
+
+<div class="main">
+<div class="container">
+
+    <div class="page-header">
+        <h1>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px; margin-right:8px;"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+            列车车次号占用频谱图
+        </h1>
+    </div>
+
+    <div class="status-bar">
+        <span id="statusDate">📅 数据时间：—</span>
+        <span id="statusCount">🚄 车次：0</span>
+    </div>
+
+    <div class="search-card">
+        <div class="controls">
+            <label class="ctrl-label" for="dateSelect">选择时间
+                <select id="dateSelect" disabled>
+                    <option value="">加载中…</option>
+                </select>
+            </label>
+            <button class="btn btn-primary" id="saveBtn" type="button" disabled>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                保存图片
+            </button>
+        </div>
+    </div>
+
+    <div id="errorBox"></div>
+
+    <div class="result-card">
+        <div id="canvasWrap"><canvas id="cv"></canvas></div>
+        <div class="legend" id="legend"></div>
+    </div>
+
+</div>
+</div>
+
+<footer class="footer">
+    <div class="footer-copy">&copy; 2026 青翔未阔工作室</div>
+</footer>
+
+<div id="tip"></div>
+
+<script>
+// ============ 配置 ============
+const CONFIG = {
+    // 车号文件目录：train_list_YYYYMMDD.json；dates.json 与 index.html 同目录
+    dataBase: './data/',
+    datesFile: './dates.json',
+    colors: {
+        G: '#c0392b', T: '#459811', K: '#eeba67', D: '#5499c7',
+        C: '#2e9f9c', S: '#8e44ad', Z: '#114598', N: '#459811',
+        V: '#2c6130', Y: '#eeba67'
+    },
+    // 无字母的纯数字车次在里按「普慢」着色
+    numericColor: '#a9dfbf'
+};
+
+// 《列车车次编排规定》各版本：字头顺序与数字号段上限（键名与 dates.json 里的版本字段一致）
+const RULES = {
+    // 2014 版（2026-11-25 之前）：无 N、V 字头；G/T/K/D/C/S/Z/Y 均到 9998
+    // 无字母的纯数字车次在 parseTrainCode 里归到 'V' 键，这里显示为「纯数字」
+    '2014_old': {
+        order: ['G', 'D', 'C', 'S', 'Z', 'T', 'K', 'V', 'Y'],
+        max: { G: 9998, D: 9998, C: 9998, S: 9998, Z: 9998, T: 9998, K: 9998, V: 9998, Y: 9998 },
+        labels: { V: '纯数字' }
+    },
+    // 2026 版第一批（2026-11-25 起）：普速 Z/N/V/Y 启用新号段，动车组 G/D/C/S 暂沿用旧号段
+    '2026_part_1': {
+        order: ['G', 'D', 'C', 'S', 'Z', 'N', 'V', 'Y'],
+        max: { G: 9998, D: 9998, C: 9998, S: 9998, Z: 1998, N: 1998, V: 7998, Y: 9998 }
+    },
+    // 2026 版第二批（2026-12-28 起）：G/T/K/D/C/S 全部启用新字头号段
+    '2026_part_2': {
+        order: ['G', 'T', 'K', 'D', 'C', 'S', 'Z', 'N', 'V', 'Y'],
+        max: { G: 9998, T: 9998, K: 9998, D: 9998, C: 2998, S: 2998, Z: 1998, N: 1998, V: 7998, Y: 9998 }
+    }
+};
+
+const FONT_MONO = 'Consolas, "SF Mono", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", monospace';
+const FONT_UI = 'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+
+// ============ 状态 ============
+const state = {
+    bands: [], dataSource: null, totalCount: 0,
+    meta: null, loading: false,
+    dateRules: {}
+};
+
+// ============ 工具 ============
+function niceStep(max) {
+    if (max <= 10) return 1;
+    const raw = max / 5;
+    const mag = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1))));
+    const norm = raw / mag;
+    let mult;
+    if (norm < 1.5) mult = 1;
+    else if (norm < 3) mult = 2;
+    else if (norm < 7) mult = 5;
+    else mult = 10;
+    return mult * mag;
+}
+function themeColors() {
+    const cs = getComputedStyle(document.documentElement);
+    const get = (k, fb) => (cs.getPropertyValue(k).trim() || fb);
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    return {
+        surface: get('--surface', dark ? '#1e293b' : '#ffffff'),
+        border: get('--border', dark ? '#334155' : '#e2e8f0'),
+        textPrimary: get('--text-primary', dark ? '#e2e8f0' : '#0f172a'),
+        textSecondary: get('--text-secondary', dark ? '#94a3b8' : '#64748b'),
+        specBg: dark ? '#0b1220' : '#f1f5f9'
+    };
+}
+function getWrapWidth() {
+    const wrap = document.getElementById('canvasWrap');
+    if (!wrap) return 600;
+    const measured = Math.floor(wrap.clientWidth || wrap.getBoundingClientRect().width || 0);
+    const isMobile = window.matchMedia('(max-width: 640px)').matches;
+    if (isMobile) return Math.max(520, measured || 520);
+    return Math.max(1, measured || 600);
+}
+
+// ============ 数据读取 ============
+// dates.json：按《列车车次编排规定》版本分组，如 { "2014_old": [...], "2026_part_1": [...], "2026_part_2": [...] }
+// 返回 { 日期: 版本名 } 的映射
+async function loadDateList() {
+    const resp = await fetch(CONFIG.datesFile);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const dateRule = {};
+    for (const [ruleName, dates] of Object.entries(data || {})) {
+        if (!Array.isArray(dates)) continue;
+        for (const d of dates) {
+            if (typeof d === 'string' && d) dateRule[d] = ruleName;
+        }
+    }
+    return dateRule;
+}
+
+// 已加载过的日期缓存在内存里，来回切换不再重复请求
+const dataCache = new Map();
+let pendingRequest = null;
+
+async function loadDataForDate(date, ruleName) {
+    clearError();
+    // 快速切换日期时取消上一个请求，避免旧响应覆盖新选择
+    if (pendingRequest) { pendingRequest.abort(); pendingRequest = null; }
+    const cached = dataCache.get(date);
+    if (cached) { applyData(cached, date, ruleName); return; }
+
+    const controller = new AbortController();
+    pendingRequest = controller;
+    state.loading = true;
+    state.bands = [];
+    state.meta = null;
+    document.getElementById('saveBtn').disabled = true;
+    updateStatus();
+    draw(); // 显示「加载中…」
+    try {
+        const resp = await fetch(CONFIG.dataBase + 'train_list_' + date.replace(/-/g, '') + '.json', { signal: controller.signal });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const codes = normalizeCodes(await resp.json());
+        if (controller !== pendingRequest) return;
+        dataCache.set(date, codes);
+        pendingRequest = null;
+        state.loading = false;
+        applyData(codes, date, ruleName);
+    } catch (err) {
+        if (err.name === 'AbortError' || controller !== pendingRequest) return;
+        pendingRequest = null;
+        state.loading = false;
+        showError(`加载 ${date} 数据失败：${err.message}`);
+        applyData([], date, ruleName);
+    }
+}
+
+// ============ 解析车次号 ============
+// 数据文件是车次号字符串数组（如 ["G1", "K531", "1461"]），纯数字车次没有字头
+function normalizeCodes(data) {
+    if (!Array.isArray(data)) return [];
+    const codeRegex = /^[A-Za-z]?\d{1,5}$/;
+    const codes = new Set();
+    for (const v of data) {
+        const c = String(v).trim();
+        if (codeRegex.test(c)) codes.add(c);
+    }
+    return [...codes];
+}
+function parseTrainCode(code) {
+    const m = code.match(/^([A-Za-z]?)(\d{1,5})$/);
+    if (!m) return null;
+    // 纯数字车次归到 V 键（2014_old 里显示为「纯数字」）
+    return { letter: m[1].toUpperCase() || 'V', num: parseInt(m[2], 10) };
+}
+
+// 按该日期对应的《列车车次编排规定》版本渲染对应字头（2014 版没有 N、V）
+function groupCodes(codes, ruleName) {
+    const rule = RULES[ruleName] || RULES['2026_part_2'];
+    const map = new Map();
+    for (const c of codes) {
+        const p = parseTrainCode(c);
+        if (!p) continue;
+        if (!map.has(p.letter)) map.set(p.letter, new Set());
+        map.get(p.letter).add(p.num);
+    }
+    return rule.order.map(k => {
+        const nums = map.get(k) || new Set();
+        let dataMax = 0;
+        for (const n of nums) if (n > dataMax) dataMax = n;
+        const maxNum = rule.max[k] !== undefined ? rule.max[k] : Math.max(dataMax, 1);
+        const alias = rule.labels && rule.labels[k];
+        return {
+            letter: k,
+            label: alias || k,
+            // 纯数字车次没有字头前缀（悬停显示 1461 而不是 N1461）
+            prefix: alias ? '' : k,
+            color: alias ? CONFIG.numericColor : (CONFIG.colors[k] || CONFIG.numericColor),
+            nums,
+            count: nums.size,
+            maxNum,
+            dataMax,
+            hasConfig: rule.max[k] !== undefined
+        };
+    });
+}
+
+// ============ 绘图（DPR 高清） ============
+function draw() {
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    const bands = state.bands;
+    const T = themeColors();
+
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const wrapW = getWrapWidth();
+
+    const padX = 12;
+    const headerH = 34;
+    const specH = 28;
+    const tickH = 28;
+    const bandGap = 16;
+    const topPad = 10, bottomPad = 8;
+    const drawW = Math.max(100, wrapW - padX * 2);
+    const bandTotalH = headerH + specH + tickH + bandGap;
+    const logicalH = topPad + Math.max(1, bands.length) * bandTotalH + bottomPad;
+
+    cv.width = Math.round(wrapW * dpr);
+    cv.height = Math.round(logicalH * dpr);
+    cv.style.width = wrapW + 'px';
+    cv.style.height = logicalH + 'px';
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.fillStyle = T.surface;
+    ctx.fillRect(0, 0, wrapW, logicalH);
+
+    if (bands.length === 0) {
+        state.meta = null;
+        ctx.fillStyle = T.textSecondary;
+        ctx.font = `14px ${FONT_UI}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(state.loading ? '加载中…' : '暂无数据', wrapW / 2, logicalH / 2);
+        renderLegend();
+        return;
+    }
+
+    state.meta = { padX, headerH, specH, tickH, bandGap, topPad, drawW, bandTotalH };
+
+    bands.forEach((band, i) => {
+        const y0 = topPad + i * bandTotalH;
+        const specY = y0 + headerH;
+        const tickY = specY + specH;
+        const localMax = band.maxNum;
+        const cellW = drawW / (localMax + 1);
+        const rate = (band.count / Math.max(localMax, 1) * 100).toFixed(2);
+        const missing = band.count === 0;
+
+        // ---- 第一行：信息头 ----
+        const midY = Math.round(y0 + headerH / 2);
+        ctx.textBaseline = 'middle';
+
+        ctx.fillStyle = band.color;
+        ctx.font = `bold 22px ${FONT_MONO}`;
+        ctx.textAlign = 'left';
+        ctx.fillText(band.label, padX, midY);
+        const labelW = ctx.measureText(band.label).width;
+
+        ctx.fillStyle = missing ? T.textSecondary : T.textPrimary;
+        ctx.font = `bold 15px ${FONT_MONO}`;
+        ctx.textAlign = 'left';
+        ctx.fillText(missing ? '数据缺失' : `${band.count} 个 · 占用率 ${rate}%`, padX + labelW + 14, midY);
+
+        ctx.fillStyle = T.textSecondary;
+        ctx.font = `13px ${FONT_MONO}`;
+        ctx.textAlign = 'right';
+        ctx.fillText(`0 – ${localMax}${band.hasConfig ? '' : ' *'}`, wrapW - padX, midY);
+
+        // ---- 第二行：频谱 ----
+        ctx.fillStyle = T.specBg;
+        ctx.fillRect(padX, specY, drawW, specH);
+        ctx.strokeStyle = T.border;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(padX + 0.5, specY + 0.5, drawW - 1, specH - 1);
+
+        ctx.fillStyle = band.color;
+        const w = Math.max(cellW, 1);
+        for (const n of band.nums) {
+            if (n > localMax) continue;
+            ctx.fillRect(padX + n * cellW, specY, w, specH);
+        }
+
+        // ---- 第三行：刻度（竖排） ----
+        const step = niceStep(localMax);
+        ctx.font = `11px ${FONT_MONO}`;
+        ctx.fillStyle = T.textSecondary;
+        let lastLabelX = -Infinity;
+        for (let v = 0; v <= localMax; v += step) {
+            const x = padX + v * cellW;
+            const tx = Math.round(x);
+            ctx.strokeStyle = T.border;
+            ctx.beginPath();
+            ctx.moveTo(tx + 0.5, tickY);
+            ctx.lineTo(tx + 0.5, tickY + 4);
+            ctx.stroke();
+            if (x - lastLabelX >= 30) {
+                ctx.save();
+                ctx.translate(tx, Math.round(tickY + 8));
+                ctx.rotate(-Math.PI / 2);
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(v, 0, 0);
+                ctx.restore();
+                lastLabelX = x;
+            }
+        }
+        // 右端上限（竖排）
+        ctx.save();
+        ctx.translate(Math.round(wrapW - padX), Math.round(tickY + 8));
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(localMax, 0, 0);
+        ctx.restore();
+    });
+
+    renderLegend();
+}
+
+// 底部图例：只保留字母 + 数量 + 占用率
+function renderLegend() {
+    const legend = document.getElementById('legend');
+    legend.innerHTML = '';
+    for (const b of state.bands) {
+        const div = document.createElement('div');
+        div.className = 'legend-item';
+        const rate = (b.count / Math.max(b.maxNum, 1) * 100).toFixed(2);
+        const text = b.count === 0 ? '数据缺失' : `${b.count} 个 · 占用率 ${rate}%`;
+        div.innerHTML = `<div class="swatch" style="background:${b.color}"></div>${b.label} <span class="legend-count">(${text})</span>`;
+        legend.appendChild(div);
+    }
+}
+
+// ============ 状态更新 ============
+function updateStatus() {
+    const loading = state.loading;
+    document.getElementById('statusDate').textContent =
+        loading ? '📅 数据来源：加载中…' : (state.dataSource ? `📅 数据来源：${state.dataSource}` : '📅 数据来源：—');
+    document.getElementById('statusCount').textContent =
+        loading ? '🚄 车次：加载中…' : `🚄 车次：${state.totalCount !== null ? state.totalCount : 0}`;
+}
+
+function showError(msg) {
+    const box = document.getElementById('errorBox');
+    box.style.display = 'block';
+    box.textContent = '⚠ ' + msg;
+}
+function clearError() { document.getElementById('errorBox').style.display = 'none'; }
+
+// ============ 应用数据 ============
+function applyData(codes, sourceLabel, ruleName) {
+    state.loading = false;
+    state.dataSource = sourceLabel;
+    state.totalCount = codes.length;
+    state.bands = groupCodes(codes, ruleName);
+    draw();
+    updateStatus();
+    const saveBtn = document.getElementById('saveBtn');
+    if (saveBtn) saveBtn.disabled = state.totalCount === 0;
+}
+
+// ============ 时间选择与保存图片 ============
+const dateSelect = document.getElementById('dateSelect');
+
+dateSelect.addEventListener('change', () => {
+    if (dateSelect.value) loadDataForDate(dateSelect.value, state.dateRules[dateSelect.value]);
+});
+
+document.getElementById('saveBtn').addEventListener('click', () => {
+    const cv = document.getElementById('cv');
+    if (!state.totalCount) return;
+    cv.toBlob((blob) => {
+        if (!blob) return;
+        const a = document.createElement('a');
+        const stamp = (state.dataSource || '').replace(/-/g, '') || 'current';
+        a.href = URL.createObjectURL(blob);
+        a.download = `列车车次号占用频谱图_${stamp}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, 'image/png');
+});
+
+// 悬停：只在频谱行响应，不显示占用率；N 字头保留前缀
+document.getElementById('cv').addEventListener('mousemove', (e) => {
+    const meta = state.meta;
+    const tip = document.getElementById('tip');
+    if (!meta) return;
+    const cv = e.currentTarget;
+    const rect = cv.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const { padX, headerH, specH, tickH, bandGap, topPad, drawW, bandTotalH } = meta;
+
+    if (x < padX || x > padX + drawW) { tip.style.display = 'none'; return; }
+    const relY = y - topPad;
+    if (relY < 0) { tip.style.display = 'none'; return; }
+    const bi = Math.floor(relY / bandTotalH);
+    if (bi < 0 || bi >= state.bands.length) { tip.style.display = 'none'; return; }
+    const inBandY = relY - bi * bandTotalH;
+    if (inBandY < headerH || inBandY > headerH + specH) { tip.style.display = 'none'; return; }
+
+    const band = state.bands[bi];
+    const cellW = drawW / (band.maxNum + 1);
+    const num = Math.floor((x - padX) / cellW);
+    if (num < 0 || num > band.maxNum) { tip.style.display = 'none'; return; }
+
+    tip.style.display = 'block';
+    tip.style.left = (e.clientX + 14) + 'px';
+    tip.style.top = (e.clientY + 14) + 'px';
+    if (band.count === 0) {
+        tip.innerHTML = `<b>${band.label}</b><br>数据缺失`;
+        return;
+    }
+    const has = band.nums.has(num);
+    const code = band.prefix + num;
+    tip.innerHTML = `<b>${code}</b><br>${has ? '✅ 存在' : '⬜ 空闲'}`;
+});
+document.getElementById('cv').addEventListener('mouseleave', () => {
+    document.getElementById('tip').style.display = 'none';
+});
+
+// ============ 尺寸变化重绘 ============
+let resizeRaf = null;
+function scheduleDraw() {
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        if (state.bands.length) draw();
+    });
+}
+(function () {
+    const wrap = document.getElementById('canvasWrap');
+    if (wrap && typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleDraw).observe(wrap);
+    else window.addEventListener('resize', scheduleDraw);
+})();
+
+(function () {
+    var nav = document.getElementById('navbar');
+    if (!nav) return;
+    window.addEventListener('scroll', function () {
+        if (window.scrollY > 4) nav.classList.add('scrolled');
+        else nav.classList.remove('scrolled');
+    });
+})();
+
+new MutationObserver(() => {
+    if (state.bands.length) draw();
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// ============ 启动：先渲染空框架，再取可用日期与数据 ============
+async function init() {
+    state.loading = true;
+    draw();
+    updateStatus();
+    try {
+        state.dateRules = await loadDateList();
+        const dates = Object.keys(state.dateRules).sort().reverse();
+        dateSelect.innerHTML = '';
+        if (!dates.length) {
+            dateSelect.innerHTML = '<option value="">暂无数据</option>';
+            dateSelect.disabled = true;
+            state.loading = false;
+            draw();
+            updateStatus();
+            return;
+        }
+        for (const d of dates) {
+            const opt = document.createElement('option');
+            opt.value = d;
+            opt.textContent = d;
+            dateSelect.appendChild(opt);
+        }
+        dateSelect.disabled = false;
+        await loadDataForDate(dateSelect.value, state.dateRules[dateSelect.value]);
+    } catch (err) {
+        dateSelect.innerHTML = '<option value="">暂无数据</option>';
+        dateSelect.disabled = true;
+        state.loading = false;
+        showError(`加载日期列表失败：${err.message}`);
+        draw();
+        updateStatus();
+    }
+}
+init();
+</script>
+</body>
+</html>
