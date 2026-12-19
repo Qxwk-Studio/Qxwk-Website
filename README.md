@@ -22,7 +22,7 @@
 ### 🧭 功能导航 (`functions/`)
 - **一中大辞典** (`dictionary/index.html`) — 分类词条浏览，标题解锁验证；全校卷内置音乐播放器
 - **未阔月刊** — 已迁至独立仓库 [Qxwk-Blog](https://github.com/Qxwk-Studio/Qxwk-Blog)（`blog.qxwkstudio.top`），纯静态站点（Cloudflare Workers 托管）；本站导航与卡片入口指向该站
-- **画廊** (`gallery.html`) — 从 `Qxwk-Files/image-gallery` 目录动态读取图片；分类标签页、响应式图片网格、灯箱放大查看、键盘快捷键切换、禁止右键下载保护
+- **画廊** (`gallery.html`) — 从 `Qxwk-Files/gallery` 目录动态读取图片；分类标签页、响应式图片网格、灯箱放大查看、键盘快捷键切换、禁止右键下载保护
 
 ### 🛠️ 工具页 (`tools/`)
 - **MC 服务器状态** (`mc-status.html`) — 查询 Minecraft 服务器在线状态、MOTD、玩家列表，支持多 API 回退
@@ -74,7 +74,7 @@
 - 一言：修改 `fetchSaying()` 中的 API 端点
 
 **5. 添加画廊图片**
-- 推送图片到 `Qxwk-Files/image-gallery/` 目录
+- 推送图片到 `Qxwk-Files/gallery/` 目录
 
 **6. 修改主题配色**
 - 浅色配色：编辑各页面 `<style>` 中 `:root` 的 CSS 变量（主色、背景、文字、边框等）
