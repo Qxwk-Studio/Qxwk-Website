@@ -172,7 +172,8 @@
           "icon": "link",
           "links": [
             { "title": "临时邮箱", "url": "https://www.linshi-email.com/", "desc": "一次性临时邮箱" },
-            { "title": "UAPI", "url": "https://uapis.cn/docs/introduction", "desc": "免费 API 接口服务" }
+            { "title": "UAPI", "url": "https://uapis.cn/docs/introduction", "desc": "免费 API 接口服务" },
+            { "title": "NAT 类型检测", "url": "https://nat.toolsweb.cn/", "desc": "在线检测 NAT1–NAT4 类型与 UDP 连通性" }
           ]
         },
         {
@@ -181,7 +182,8 @@
           "icon": "game",
           "links": [
             { "title": "网页时钟", "url": "https://www.idcd.com/tool/time?ivk_sa=1024320u", "desc": "全屏网页时钟" },
-            { "title": "点击速度测试", "url": "https://cps-check.com/cn/click-test-1", "desc": "CPS 点击测速" }
+            { "title": "点击速度测试", "url": "https://cps-check.com/cn/click-test-1", "desc": "CPS 点击测速" },
+            { "title": "少年SSTV地面站", "url": "https://space.bh1jss.net/", "desc": "SSTV 接收照片墙，上传接收图片、按呼号查询" }
           ]
         },
         {
