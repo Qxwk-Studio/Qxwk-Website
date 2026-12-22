@@ -88,3 +88,11 @@
 📧 联系邮箱：QxwkStudio@outlook.com
 
 版权所有 2026 青翔未阔工作室
+
+---
+
+## 📄 许可证
+
+本项目采用 [GNU General Public License v3.0](LICENSE) 授权，许可证全文见仓库根目录的 [`LICENSE`](LICENSE)。
+
+**附加条款**：如果你使用了本项目的代码，请通知作者一下下。当然，这不影响 GPLv3 赋予你的权利，但是这可以让我们庆祝一下（
